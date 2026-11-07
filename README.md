@@ -1,6 +1,6 @@
 # Affine-Image Propagation for Tight and Scalable ℓ2 Neural Network Verification
 
-This is the official for the paper: Affine-Image Propagation for Tight and Scalable ℓ2 Neural Network Verification at NeurIPS 2027 by Hong-Ming Chiu\*, Haoyu Li\*, Huan Zhang, Richard Zhang.
+This is the official for the paper: Affine-Image Propagation for Tight and Scalable ℓ2 Neural Network Verification at NeurIPS 2027 by Hong-Ming Chiu\*, Haoyu Li\*, Huan Zhang, Richard Zhang (\*Equal Contribution).
 
 SDP-CROWN verifies neural networks against ℓ2 perturbations by adding a semidefinite relaxation to bound propagation, in which the preactivations of each layer are tightened to a ball, whose radius is propagated through the network with the spectral norms of the weights. On Lipschitz-regularized networks this ball is tight. On networks without Lipschitz regularization it grows far beyond the set the preactivations can actually reach, so the bounds become overly conservative. This work extends SDP-CROWN with optimized slopes, and uses the affine image of each layer's input set to tighten the set over which the relaxation must hold. This overcomes the conservativeness of prior work on networks without Lipschitz regularization, and the bound combines with branch and bound naturally in the same way as β-CROWN.
 
