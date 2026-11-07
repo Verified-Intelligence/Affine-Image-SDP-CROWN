@@ -2,15 +2,9 @@
 
 This is the official for the paper: Affine-Image Propagation for Tight and Scalable ℓ2 Neural Network Verification at NeurIPS 2027 by Hong-Ming Chiu\*, Haoyu Li\*, Huan Zhang, Richard Zhang (\*Equal Contribution).
 
-SDP-CROWN verifies neural networks against ℓ2 perturbations by adding a semidefinite relaxation to bound propagation, in which the preactivations of each layer are tightened to a ball, whose radius is propagated through the network with the spectral norms of the weights. On Lipschitz-regularized networks this ball is tight. On networks without Lipschitz regularization it grows far beyond the set the preactivations can actually reach, so the bounds become overly conservative. This work extends SDP-CROWN with optimized slopes, and uses the affine image of each layer's input set to tighten the set over which the relaxation must hold. This overcomes the conservativeness of prior work on networks without Lipschitz regularization, and the bound combines with branch and bound naturally in the same way as β-CROWN.
+Bound propagation methods are highly effective for certifying neural networks against ℓ∞ adversaries, but tight and scalable verification against ℓ2 adversaries remains a significant open challenge. Existing methods incur geometric loss by enclosing preactivation sets in elementwise intervals or axis-aligned ellipsoids, and functional loss by restricting the linear bounds constructed over those domains. As a result, tight ℓ2 verification is currently restricted to Lipschitz-regularized networks, where these approximations are accurate. Affine-Image SDP-CROWN is a bound propagation method that better approximates the preactivation domains using affine-image constraints, and jointly optimizes the linear bounds to adapt to the resulting domains. The method preserves the bound propagation recursion, and can be combined with branch and bound.
 
-On the five networks without Lipschitz regularization (1,000 test images in total):
-
-- Without branch and bound, Affine-Image SDP-CROWN already beats the state-of-the-art branch-and-bound verifiers β-CROWN and BICCOS: it verifies 576 images, 3.6 times the 162 of β-CROWN and 3.3 times the 172 of BICCOS.
-- With branch and bound it verifies 671 images: 2.5 times the 266 of the original SDP-CROWN, 4.1 times β-CROWN, 3.9 times BICCOS, and 86% of the 777 images that PGD cannot attack.
-- Per network it verifies 1.8 to 5.4 times as many images as the original SDP-CROWN, 2.6 to 38.6 times as many as β-CROWN, and 2.5 to 27.6 times as many as BICCOS. The largest gap is on MNIST CNN-small ADV: 96.5%, against 33% for the original SDP-CROWN, 2.5% for β-CROWN and 3.5% for BICCOS.
-
-On the nine Lipschitz-regularized networks it verifies 1,090 of 1,800 images, against 974 for the original SDP-CROWN, 337 for β-CROWN and 343 for BICCOS.
+On the five MNIST and CIFAR-10 networks without Lipschitz regularization, Affine-Image SDP-CROWN improves verified accuracy over the state-of-the-art methods by 17 to 57.5 percentage points. With branch and bound, the improvements grow to between 27 and 63.5 percentage points.
 
 ## Code
 
