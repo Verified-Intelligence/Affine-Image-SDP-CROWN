@@ -1,0 +1,22 @@
+general: {device: cuda, conv_mode: patches, complete_verifier: bab}
+model:
+  name: Customized("../networks.py", "mnist_cnn_small")
+  path: ${CONFIG_PATH}/../models/large_lipschitz/mnist_cnn_small_NOR.pth
+  input_shape: [-1, 1, 28, 28]
+data: {dataset: 'Customized("../data_loaders.py", "mnist_sdp_l2_benchmark")', end: 200}
+specification: {epsilon: 0.15, norm: 2}
+attack: {pgd_order: before}
+solver:
+  bound_prop_method: sdp-crown
+  alpha-crown: {iteration: 20}
+  sdp-crown:
+    mode: affine-image
+    affine_image_layers: [1]
+    intermediate_bounds: recursive
+    iterations: {final: 1000, intermediate: 600, child: 100}
+  batch_size: 1024
+  auto_enlarge_batch_size: false
+bab:
+  timeout: 150
+  branching: {reduceop: max}
+  hugetensor_allocator: false

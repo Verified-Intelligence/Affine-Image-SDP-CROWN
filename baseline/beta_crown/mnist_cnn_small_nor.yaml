@@ -1,0 +1,16 @@
+model:
+  name: Customized("../../networks.py", "mnist_cnn_small")
+  path: ${CONFIG_PATH}/../../models/large_lipschitz/mnist_cnn_small_NOR.pth
+  input_shape: [-1, 1, 28, 28]
+data:
+  dataset: Customized("../../data_loaders.py", "mnist_sdp_l2_benchmark")
+  end: 200
+specification: {epsilon: 0.15, norm: 2}
+solver:
+  batch_size: 1024
+  auto_enlarge_batch_size: false
+  beta-crown: {iteration: 20, lr_beta: 0.005}
+bab:
+  timeout: 150
+  branching: {reduceop: max}
+  hugetensor_allocator: false

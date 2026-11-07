@@ -1,0 +1,25 @@
+general: {device: cuda, conv_mode: patches, complete_verifier: bab}
+model:
+  name: Customized("../networks.py", "CIFAR10_CNN_B")
+  path: ${CONFIG_PATH}/../models/small_lipschitz/cifar10_cnn_b.pth
+  input_shape: [-1, 3, 32, 32]
+data:
+  dataset: Customized("../data_loaders.py", "cifar_sdp_l2_benchmark")
+  mean: [0.4913725490196078, 0.4823529411764706, 0.4466666666666667]
+  std: [0.225, 0.225, 0.225]
+  end: 200
+specification: {epsilon: 0.09411764705882353, norm: 2}
+attack: {pgd_order: before}
+solver:
+  bound_prop_method: sdp-crown
+  alpha-crown: {iteration: 20}
+  sdp-crown:
+    mode: ellipsoid
+    intermediate_bounds: recursive
+    iterations: {final: 2000, intermediate: 600, child: 300}
+  batch_size: 256
+  auto_enlarge_batch_size: false
+bab:
+  timeout: 150
+  branching: {reduceop: max}
+  hugetensor_allocator: false

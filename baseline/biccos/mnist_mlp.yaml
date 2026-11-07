@@ -1,0 +1,18 @@
+model:
+  name: Customized("../../networks.py", "MNIST_MLP")
+  path: ${CONFIG_PATH}/../../models/small_lipschitz/mnist_mlp.pth
+  input_shape: [-1, 1, 28, 28]
+data:
+  dataset: Customized("../../data_loaders.py", "mnist_sdp_l2_benchmark")
+  end: 200
+specification: {epsilon: 1.0, norm: 2}
+solver:
+  batch_size: 1024
+  auto_enlarge_batch_size: false
+  beta-crown: {iteration: 20, lr_beta: 0.005}
+bab:
+  timeout: 150
+  tree_traversal: breadth_first
+  branching: {reduceop: max}
+  hugetensor_allocator: false
+  cut: {enabled: true, bab_cut: true, number_cuts: 500, biccos: {enabled: true, auto_param: false, multi_tree_branching: {enabled: true}}}

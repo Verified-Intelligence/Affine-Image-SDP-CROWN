@@ -1,0 +1,20 @@
+general: {device: cuda, conv_mode: patches, complete_verifier: bab}
+model:
+  name: Customized("../networks.py", "MNIST_ConvLarge")
+  path: ${CONFIG_PATH}/../models/small_lipschitz/mnist_convlarge.pth
+  input_shape: [-1, 1, 28, 28]
+data: {dataset: 'Customized("../data_loaders.py", "mnist_sdp_l2_benchmark")', end: 200}
+specification: {epsilon: 0.3, norm: 2}
+attack: {pgd_order: before}
+solver:
+  bound_prop_method: sdp-crown
+  alpha-crown: {iteration: 20}
+  sdp-crown:
+    mode: ellipsoid
+    iterations: {final: 20000, child: 300}
+  batch_size: 128
+  auto_enlarge_batch_size: false
+bab:
+  timeout: 150
+  branching: {reduceop: max}
+  hugetensor_allocator: false

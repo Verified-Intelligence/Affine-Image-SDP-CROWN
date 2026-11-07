@@ -1,0 +1,144 @@
+diff --git a/auto_LiRPA/operators/relu.py b/auto_LiRPA/operators/relu.py
+index 59b1bd9..7c68efe 100644
+--- a/auto_LiRPA/operators/relu.py
++++ b/auto_LiRPA/operators/relu.py
+@@ -61,6 +61,8 @@ class BoundTwoPieceLinear(BoundOptimizableActivation):
+ 
+         # Initialize optimizable variables for SDP-CROWN.
+         self.lam = OrderedDict()
++        # Multiplier of the chord (Theorem C.1), stored like alpha; see sdp_crown_bias.
++        self.tau = OrderedDict()
+         # Alpha can be sparse in both spec dimension, and the C*H*W dimension.
+         # We first deal with the sparse-feature alpha, which is sparse in the
+         # C*H*W dimesnion of this layer.
+@@ -196,6 +198,7 @@ class BoundTwoPieceLinear(BoundOptimizableActivation):
+                           f'size {sparsity if unstable_idx is not None else None} total_size {size_s} output_shape {output_shape}')
+                 # alpha_lookup_idx can be used for checking if sparse alpha is used or not.
+                 self.alpha_lookup_idx[ns] = None
++            self.tau[ns] = torch.zeros_like(self.alpha[ns], requires_grad=True)
+ 
+     def select_alpha_by_idx(self, last_lA, last_uA, unstable_idx, start_node):
+         # Each alpha has shape (2, output_shape, batch_size, *relu_node_shape].
+@@ -320,6 +323,19 @@ class BoundTwoPieceLinear(BoundOptimizableActivation):
+             selected_lam = self.lam[start_node.name]
+         return selected_lam
+ 
++    def select_tau_by_idx(self, last_A, side, unstable_idx, start_node):
++        # tau follows alpha: select the spec, write out over the layer (0 on stable neurons), unfold patches.
++        alpha, self.alpha = self.alpha, self.tau
++        try:
++            selected, lookup = self.select_alpha_by_idx(
++                last_A if side == 0 else None, last_A if side == 1 else None, unstable_idx, start_node)
++        finally:
++            self.alpha = alpha
++        tau = selected[side]
++        if self.alpha_indices is not None:
++            tau = self.reconstruct_full_alpha(tau, tau.shape[:-1] + self.shape, self.alpha_indices)
++        return maybe_unfold_patches(tau, last_A, alpha_lookup_idx=lookup)
++
+     def reconstruct_full_alpha(self, sparse_alpha, full_alpha_shape, alpha_indices):
+         full_alpha = torch.zeros(full_alpha_shape, dtype=sparse_alpha.dtype, device=sparse_alpha.device)
+         if len(alpha_indices) == 1:
+@@ -335,7 +351,7 @@ class BoundTwoPieceLinear(BoundOptimizableActivation):
+             raise ValueError
+         return full_alpha
+ 
+-    def sdp_crown_bias(self, w, g, lam, start_node, output_shape, sign=+1):
++    def sdp_crown_bias(self, w, g, lam, start_node, output_shape, sign=+1, box=None):
+         # Calculate bias using SDP-CROWN within L2 norm of radius rho center at xc
+         xc = self.xc
+         rho = self.input_rho
+@@ -372,9 +388,23 @@ class BoundTwoPieceLinear(BoundOptimizableActivation):
+                 # append one dimension to the end of lam to match the shape of w and g.
+                 lam = lam[:, :, None]
+ 
++        # Lambda in units of 1 / rho^2 (lambda of Theorem C.1 as printed is rho^2 times the one of Theorem 4.1).
++        if self.options['optimize_bound_args'].get('SDP_lam_in_rho_units', False):
++            lam = lam / (rho ** 2).amax()
++
+         # Implement Theorem 4.1 in the paper
+-        psi = torch.minimum(sign*(g-w) - lam*xc, sign*(-g) + lam*xc).clamp_(max=0)
+-        psi = -lam*xc**2 + psi**2 / lam
++        if box is None:
++            psi = torch.minimum(sign*(g-w) - lam*xc, sign*(-g) + lam*xc).clamp_(max=0)
++            psi = -lam*xc**2 + psi**2 / lam
++        else:
++            # Theorem C.1 on a ball, with the chord y <= beta z + gamma of the elementwise box: its multiplier
++            # tau >= 0 gives c -> c + tau, g -> g + beta tau and the offset -gamma tau. tau is stored relative to
++            # the CROWN choice, tau = (-c)_+ + t |c| (t >= -1, starting at 0), since it has the scale of c.
++            # Stable neurons keep t = 0.
++            beta, gamma, t = box
++            tau = ((sign*w).clamp(min=0) + t*w.abs()).clamp(min=0)
++            psi = torch.minimum(sign*(g-w) + (1-beta)*tau - lam*xc, sign*(-g) + beta*tau + lam*xc).clamp_(max=0)
++            psi = -lam*xc**2 + psi**2 / lam + 2*gamma*tau
+         psi = torch.sum(psi, dim=tuple(range(len(output_shape), psi.ndim))).view(output_shape)
+         h_sdp = sign*1/2*(lam.view(output_shape)*rho**2 + psi)
+         return h_sdp
+@@ -487,10 +517,13 @@ class BoundTwoPieceLinear(BoundOptimizableActivation):
+         # Update the bias using SDP-CROWN if the L2 norm ball is available.
+         if self.input_rho is not None and self.opt_stage in ['opt', 'reuse'] and self.L2_stage in ['opt']:
+             selected_lam = self.select_lam_by_idx(last_lA, last_uA, unstable_idx, start_node)
++            with_box = self.options['optimize_bound_args'].get('enable_SDP_box', False)
+             if last_uA is not None:
+-                ubias = self.sdp_crown_bias(last_uA, uA, selected_lam[1], start_node, ubias.shape, sign=+1)
++                box = (upper_d, upper_b, self.select_tau_by_idx(last_uA, 1, unstable_idx, start_node)) if with_box else None
++                ubias = self.sdp_crown_bias(last_uA, uA, selected_lam[1], start_node, ubias.shape, sign=+1, box=box)
+             if last_lA is not None:
+-                lbias = self.sdp_crown_bias(last_lA, lA, selected_lam[0], start_node, lbias.shape, sign=-1)
++                box = (upper_d, upper_b, self.select_tau_by_idx(last_lA, 0, unstable_idx, start_node)) if with_box else None
++                lbias = self.sdp_crown_bias(last_lA, lA, selected_lam[0], start_node, lbias.shape, sign=-1, box=box)
+ 
+         if self.cut_used:
+             # propagate prerelu node in cut constraints
+@@ -538,6 +571,8 @@ class BoundRelu(BoundTwoPieceLinear):
+         with torch.no_grad():
+             for v in self.lam.values():
+                 v.clamp_(min=1e-6)
++            for v in self.tau.values():
++                v.clamp_(min=-1)
+ 
+     def forward(self, x):
+         self.shape = x.shape[1:]
+diff --git a/auto_LiRPA/optimized_bounds.py b/auto_LiRPA/optimized_bounds.py
+index 7d48739..2a79741 100644
+--- a/auto_LiRPA/optimized_bounds.py
++++ b/auto_LiRPA/optimized_bounds.py
+@@ -62,6 +62,9 @@ default_optimize_bound_args = {
+     'lr_cut_beta': 5e-3,  # Learning rate for optimizing cut betas.
+     # Learning rate for the optimizable parameter lambda in SDP-CROWN.
+     'lr_lambda': 0.05,
++    # Theorem C.1: add the elementwise box to SDP-CROWN (its multiplier tau moves with lr_tau).
++    'enable_SDP_box': False,
++    'lr_tau': 0.05,
+     # Initial alpha variables by calling CROWN once.
+     'init_alpha': True,
+     'lr_coeffs': 0.01,  # Learning rate for coeffs for refinement
+@@ -129,13 +132,17 @@ def _set_alpha(optimizable_activations, parameters, alphas, lr):
+ 
+     return best_alphas
+ 
+-def _set_lam(optimizable_activations, parameters, lams, out_lr):
++def _set_lam(optimizable_activations, parameters, lams, out_lr, box=False, tau_lr=None):
+     """Set best_variables, variables and parameters list."""
++    taus = []
+     for node in optimizable_activations:
+         lams.extend(list(node.lam.values()))
++        taus.extend(list(node.tau.values()))
+         node.SDP_CROWN_start()
+     # Variables has shape (2, output_shape, batch_dim, node_shape)
+     parameters.append({'params': lams, 'lr': out_lr, 'batch_dim': 2})
++    if box:
++        parameters.append({'params': taus, 'lr': tau_lr, 'batch_dim': 2})
+     # best_variables is a dictionary of dictionary. Each key is the variable
+     # for one activation layer, and each value is a dictionary contains all
+     # activation layers after that layer as keys.
+@@ -411,7 +418,8 @@ def _get_optimized_bounds(
+         best_alphas = None
+     if lam:
+         best_lams = _set_lam(
+-            optimizable_activations, parameters, lams, opts['lr_lambda'])
++            optimizable_activations, parameters, lams, opts['lr_lambda'],
++            opts['enable_SDP_box'], opts['lr_tau'])
+     else:
+         best_lams = None
+     if beta:
