@@ -1,6 +1,6 @@
-# Affine-Image Propagation for Tight and Scalable ℓ2 Neural Network Verification
+# Affine-Image Propagation for Tight and Scalable Neural Network Verification
 
-This is the official for the paper: Affine-Image Propagation for Tight and Scalable ℓ2 Neural Network Verification at NeurIPS 2027 by Hong-Ming Chiu\*, Haoyu Li\*, Huan Zhang, Richard Zhang (\*Equal Contribution).
+This is the official code for the paper: [Affine-Image Propagation for Tight and Scalable Neural Network Verification](https://arxiv.org/pdf/2611.26978) at NeurIPS 2026 by Hong-Ming Chiu\*, Haoyu Li\*, Huan Zhang, Richard Zhang (\*Equal Contribution).
 
 Bound propagation methods are highly effective for certifying neural networks against ℓ∞ adversaries, but tight and scalable verification against ℓ2 adversaries remains a significant open challenge. Existing methods incur geometric loss by enclosing preactivation sets in elementwise intervals or axis-aligned ellipsoids, and functional loss by restricting the linear bounds constructed over those domains. As a result, tight ℓ2 verification is currently restricted to Lipschitz-regularized networks, where these approximations are accurate. Affine-Image SDP-CROWN is a bound propagation method that better approximates the preactivation domains using affine-image constraints, and jointly optimizes the linear bounds to adapt to the resulting domains. The method preserves the bound propagation recursion, and can be combined with branch and bound.
 
@@ -8,7 +8,7 @@ On the five MNIST and CIFAR-10 networks without Lipschitz regularization, Affine
 
 ## Code
 
-Affine-Image SDP-CROWN is implemented in the [α,β-CROWN](https://github.com/Verified-Intelligence/alpha-beta-CROWN) verifier. Install α,β-CROWN by following its [README](https://github.com/Verified-Intelligence/alpha-beta-CROWN). Our experiments were run with Python 3.11 and PyTorch 2.8.0. Affine-Image SDP-CROWN can then be run with any of the configs in `configs/`, one per network of Table 1:
+Affine-Image SDP-CROWN is implemented in the [α,β-CROWN](https://github.com/Verified-Intelligence/alpha-beta-CROWN) verifier. Install α,β-CROWN by following its [README](https://github.com/Verified-Intelligence/alpha-beta-CROWN), which sets up Python 3.11 and PyTorch 2.11. Affine-Image SDP-CROWN can then be run with any of the configs in `configs/`, one per network of Table 1:
 
 ```bash
 cd alpha-beta-CROWN/complete_verifier
@@ -24,7 +24,7 @@ A config turns SDP-CROWN on by setting `solver.bound_prop_method: sdp-crown`, an
 
 ## Reproducing results
 
-All benchmarks were run on a single NVIDIA GeForce RTX 5090 GPU (32 GB). Please subsitute `$REPO` below with the actual path of this current repository. Affine-Image SDP-CROWN, β-CROWN and BICCOS run from `alpha-beta-CROWN/complete_verifier`, with one config per network of Table 1.
+All benchmarks were run on a single NVIDIA GeForce RTX 5090 GPU (32 GB). Please substitute `$REPO` below with the actual path of this current repository. Affine-Image SDP-CROWN, β-CROWN and BICCOS run from `alpha-beta-CROWN/complete_verifier`, with one config per network of Table 1.
 
 ### Affine-Image SDP-CROWN
 
@@ -93,7 +93,7 @@ cd SDP-CROWN
 git apply $REPO/baseline/sdp_crown/c1_box.patch
 ```
 
-Then run each network from the `SDP-CROWN` directory: the nine Lipschitz-regularized networks with their `sdp_crown.py`, the five networks without Lipschitz regularization with `run_big_lipschitz.py`:
+Then run each network from the `SDP-CROWN` directory, in the α,β-CROWN environment installed above: the nine Lipschitz-regularized networks with their `sdp_crown.py`, the five networks without Lipschitz regularization with `run_big_lipschitz.py`:
 
 ```bash
 python sdp_crown.py --model mnist_mlp --radius 1.0
